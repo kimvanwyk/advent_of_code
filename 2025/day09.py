@@ -51,4 +51,6 @@ def part_1():
 
 
 def part_2():
-    return process()
+    (columns_dict, rows_dict) = process()
+    debug(columns_dict)
+    debug(rows_dict)
