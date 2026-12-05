@@ -5,8 +5,13 @@ import settings
 from rich import print
 
 import itertools
+import json
+import os.path
+import re
 
 COLOURS = "roygbv"
+MAX_LEN = 8
+MIN_LEN = 3
 
 
 def find_min_string(pattern):
@@ -30,23 +35,39 @@ def process():
             yield l
 
 
-def check_prod():
-    for n in range(8):
-        debug(n, len([c for c in itertools.product(COLOURS, repeat=n)]))
+def check_prod_len():
     max_q = 0
+    min_q = 8
     for pattern in process():
-        n = len([c for c in pattern if c == "?"])
-        if n > max_q:
-            if len(set([c for c in pattern])) >= 2:
-                max_q = n
-    debug(max_q)
+        if "?" in pattern:
+            s = set([c for c in pattern])
+            if len(s) >= 2:
+                n = len(pattern)
+                if n > max_q:
+                    max_q = n
+                if n < min_q:
+                    min_q = n
+    debug(max_q, min_q)
+
+
+def load_patterns():
+    if os.path.exists("pattern_mins.json"):
+        with open("pattern_mins.json", "r") as fh:
+            return json.load(fh)
+    products = {}
+    for n in range(MIN_LEN, MAX_LEN + 1):
+        products[n] = {}
+        for chars in itertools.product(COLOURS, repeat=n):
+            products[n]["".join(chars)] = find_min_string("".join(chars))
+    with open("pattern_mins.json", "w") as fh:
+        json.dump(products, fh)
+    return products
 
 
 def part_1():
-    products = {}
-    for n in range(1, 8):
-        products[n] = [c for c in itertools.product(COLOURS, repeat=n)]
-    debug([len(v) for v in products.values()])
+    # check_prod_len()
+    products = load_patterns()
+    debug(products.keys())
 
     total = 0
     # debug([c for c in itertools.combinations_with_replacement(COLOURS, 4)])
@@ -61,26 +82,15 @@ def part_1():
                 minval = 1
 
             else:
-                num_placeholders = len([c for c in pattern if c == "?"])
-                debug(f"{num_placeholders=}")
-                if num_placeholders:
-                    minval = len(pattern)
-                    for placeholders in products[num_placeholders]:
-                        # if placeholders[0] == "b" and placeholders[1] == "v":
-                        #     debug(placeholders)
-                        chars = []
-                        n = 0
-                        for c in pattern:
-                            if c == "?":
-                                c = placeholders[n]
-                                n += 1
-                            chars.append(c)
-                        # if "bvbg" in "".join(chars)[:4]:
-                        #     debug(placeholders)
-                        #     debug("".join(chars))
-                        new = find_min_string("".join(chars))
-                        if new < minval:
-                            minval = new
+                # find all precomputed patterns that match
+                minval = len(pattern)
+                regex_pattern = pattern.replace("?", ".")
+                l = f"{len(pattern)}"
+                for k in products[l]:
+                    m = re.match(regex_pattern, k)
+                    if m:
+                        if products[l][k] < minval:
+                            minval = products[l][k]
         else:
             minval = find_min_string(pattern)
         debug(f"{minval=}")
