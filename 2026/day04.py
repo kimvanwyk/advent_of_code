@@ -59,4 +59,6 @@ def part_1():
 
 
 def part_2():
-    return process()
+    pattern = "".join([p for p in process()])
+    total = find_min_string(pattern)
+    return total
