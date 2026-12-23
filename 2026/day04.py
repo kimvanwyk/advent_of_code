@@ -1,3 +1,6 @@
+"""Hint from https://elixirforum.com/t/advent-of-code-2026-day-4/77637
+"""
+
 import common
 from common import debug
 import settings
@@ -5,99 +8,53 @@ import settings
 from rich import print
 
 import itertools
-import json
-import os.path
 import re
-
-COLOURS = "roygbv"
-MAX_LEN = 8
-MIN_LEN = 3
-
-
-def find_min_string(pattern):
-    for n in range(1, (len(pattern) // 2) + 2):
-        # debug(
-        #     pattern,
-        #     n,
-        #     pattern[:n] * ((len(pattern) // n) + 1),
-        #     pattern in (pattern[:n] * ((len(pattern) // n) + 1)),
-        # )
-        if pattern in (pattern[:n] * ((len(pattern) // n) + 1)):
-            return n
-    return len(pattern)
 
 
 def process():
-    # prod check showed at most 7 ?
-
     for l in common.read_string_file():
         if l[0] != "#":
             yield l
 
 
-def check_prod_len():
-    max_q = 0
-    min_q = 8
-    for pattern in process():
-        if "?" in pattern:
-            s = set([c for c in pattern])
-            if len(s) >= 2:
-                n = len(pattern)
-                if n > max_q:
-                    max_q = n
-                if n < min_q:
-                    min_q = n
-    debug(max_q, min_q)
-
-
-def load_patterns():
-    if os.path.exists("pattern_mins.json"):
-        with open("pattern_mins.json", "r") as fh:
-            return json.load(fh)
-    products = {}
-    for n in range(MIN_LEN, MAX_LEN + 1):
-        products[n] = {}
-        for chars in itertools.product(COLOURS, repeat=n):
-            products[n]["".join(chars)] = find_min_string("".join(chars))
-    with open("pattern_mins.json", "w") as fh:
-        json.dump(products, fh)
-    return products
+def find_min_string(pattern):
+    # special case all ?
+    if all([c == "?" for c in pattern]):
+        debug("All ?, return 1")
+        return 1
+    debug(f"Pattern: {pattern}")
+    for n in range(1, len(pattern) + 1):
+        matched = True
+        batched = ["".join(list(t)) for t in itertools.batched(pattern, n)]
+        # debug(batched)
+        first = batched[0]
+        debug(f"Trying {first}")
+        for chars in batched[1:]:
+            # replace any ? in first if the current batch has a real var in that place
+            if "?" in first:
+                new = []
+                for f, c in itertools.zip_longest(first, chars, fillvalue="?"):
+                    if f == "?":
+                        f = c
+                    new.append(f)
+                first = "".join(new)
+                debug(f"Replaced ?: {first}")
+            debug(f"{first} comp to {chars}")
+            for f, c in zip(first, chars):
+                if (c != "?") and (f != c):
+                    matched = False
+                    break
+        if matched:
+            debug(f"Match: {first} ({len(first)})")
+            return len(first)
+    return 0
 
 
 def part_1():
-    # check_prod_len()
-    products = load_patterns()
-    debug(products.keys())
-
     total = 0
-    # debug([c for c in itertools.combinations_with_replacement(COLOURS, 4)])
-    num_done = 0
     for pattern in process():
-        debug(f"{pattern=}")
-        # if all ?, set 1
-        if "?" in pattern:
-            unique = set([c for c in pattern])
-            debug(unique)
-            if len(unique) <= 2:
-                minval = 1
-
-            else:
-                # find all precomputed patterns that match
-                minval = len(pattern)
-                regex_pattern = pattern.replace("?", ".")
-                l = f"{len(pattern)}"
-                for k in products[l]:
-                    m = re.match(regex_pattern, k)
-                    if m:
-                        if products[l][k] < minval:
-                            minval = products[l][k]
-        else:
-            minval = find_min_string(pattern)
-        debug(f"{minval=}")
-        total += minval
-        num_done += 1
-        # if num_done > 1:
-        #     break
+        total += find_min_string(pattern)
+        debug("")
     return total
 
 
