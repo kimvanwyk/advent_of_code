@@ -3,8 +3,11 @@ from common import debug
 import settings
 
 from itertools import product
+import sys
 
 from rich import print
+
+sys.setrecursionlimit(10**6)
 
 
 def process():
@@ -77,5 +80,24 @@ def part_1():
     return sum(int(k) for k in possibilities)
 
 
+def calculate(val, instructions, possibilities):
+    # debug(chain, val)
+    for i in instructions:
+        new = operate(i, val)
+        if new == val:
+            continue
+        if len(new) > 4:
+            continue
+        if new in possibilities:
+            continue
+        possibilities[new] = None
+        calculate(new, instructions, possibilities)
+    return possibilities
+
+
 def part_2():
-    return process()
+    instructions = process()
+    possibilities = {"0": None}
+    possibilities = calculate("0", instructions, possibilities)
+    debug(len(possibilities))
+    return sum(int(k) for k in possibilities)
