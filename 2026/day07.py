@@ -16,7 +16,7 @@ class Locations:
     ats: dict = None
     relatives: dict = None
     betweens: dict = None
-    shovel_type: dict = None
+    shovel_tofind: list = None
 
     def __attrs_post_init__(self):
         self.ats = {}
@@ -25,12 +25,18 @@ class Locations:
 
     def set_ats(self, loc: str, coord: str):
         self.ats[loc] = make_point(coord)
+        if "SHOVEL" in loc:
+            self.shovel_tofind = [loc]
 
     def set_relatives(self, loc: str, diff: str, anchor: str):
         self.relatives[loc] = (make_point(diff), anchor)
+        if "SHOVEL" in loc:
+            self.shovel_tofind = [anchor]
 
     def set_betweens(self, loc: str, left: str, right: str):
         self.betweens[loc] = (left, right)
+        if "SHOVEL" in loc:
+            self.shovel_tofind = [left, right]
 
 
 def process():
@@ -49,8 +55,6 @@ def process():
             m = re.search(pattern, l)
             if m:
                 getattr(locations, f)(**m.groupdict())
-                if "SHOVEL" in l:
-                    locations.shovel_type = f[4:]
                 break
     return locations
 
