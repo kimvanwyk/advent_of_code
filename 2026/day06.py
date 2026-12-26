@@ -37,13 +37,42 @@ def remove_boundary(graph: dict):
     return graph
 
 
+def distances_from_node(graph, start_node):
+    distances = {start_node: 0}
+    queue = [start_node]
+    for node in queue:
+        for edge in graph[node]:
+            if edge not in distances:
+                distances[edge] = distances[node] + 1
+                queue.append(edge)
+    return distances
+
+
+def find_corners(graph):
+    corners = [k for k, v in graph.items() if len(v) == 2]
+    # pick first corner arbitrarily
+    a = corners[0]
+    dist_a = distances_from_node(graph, a)
+    # find adjacent corner
+    b = corners[1]
+    for c in corners[1:]:
+        if dist_a[c] < dist_a[b]:
+            b = c
+    dist_b = distances_from_node(graph, b)
+    side_len = dist_a[b]
+    return ((a, b), dist_a, dist_b, side_len)
+
+
 def part_1():
     graph = make_graph()
-    debug(graph)
-    while len(graph) > 1:
-        graph = remove_boundary(graph)
-        debug(graph)
-    return list(graph.keys())[0]
+    debug(distances_from_node(graph, 4))
+    (corners, dist_a, dist_b, side_len) = find_corners(graph)
+    # Find the point with the same distance from both corners
+    centre = 0
+    for node, dist in dist_a.items():
+        if dist == side_len and dist_b[node] == side_len:
+            centre = node
+    return centre
 
 
 def part_2():
