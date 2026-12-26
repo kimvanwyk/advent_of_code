@@ -1,8 +1,10 @@
 import common
-from common import debug
+from common import debug, Point
 import settings
 
 from collections import defaultdict
+
+from attrs import define
 
 # Algorithmic guidance taken from https://jjrgn.substack.com/p/advent-of-code-2026-day-6-obscured
 
@@ -13,66 +15,68 @@ def process():
         yield (int(left), [int(r) for r in right.split(",")])
 
 
-def make_graph():
-    graph = defaultdict(list)
-    for left, rights in process():
-        graph[left].extend(rights)
-        for right in rights:
-            graph[right].append(left)
-    return graph
+@define(slots=False)
+class Graph:
+    graph: dict = None
+    dist_a: dict = None
+    dist_b: dict = None
+    side_len: int = None
+    centre: int = None
+
+    def __attrs_post_init__(self):
+        self.graph = defaultdict(list)
+        for left, rights in process():
+            self.graph[left].extend(rights)
+            for right in rights:
+                self.graph[right].append(left)
+
+    def distances_from_node(self, start_node):
+        distances = {start_node: 0}
+        queue = [start_node]
+        for node in queue:
+            for edge in self.graph[node]:
+                if edge not in distances:
+                    distances[edge] = distances[node] + 1
+                    queue.append(edge)
+        return distances
+
+    def find_corners(self):
+        corners = [k for k, v in self.graph.items() if len(v) == 2]
+        # pick first corner arbitrarily
+        a = corners[0]
+        self.dist_a = self.distances_from_node(a)
+        # find adjacent corner
+        b = corners[1]
+        for c in corners[1:]:
+            if self.dist_a[c] < self.dist_a[b]:
+                b = c
+        self.dist_b = self.distances_from_node(b)
+        self.side_len = self.dist_a[b]
+
+    def find_centre(self):
+        # Find the point with the same distance from both corners
+        self.centre = 0
+        for node, dist in self.dist_a.items():
+            if dist == self.side_len and self.dist_b[node] == self.side_len:
+                self.centre = node
 
 
-def remove_boundary(graph: dict):
-    # Remove all nodes with fewer than 4 edges
-    # These must be on the boundary
-    to_delete = []
-    for k, v in graph.items():
-        if len(v) < 4:
-            to_delete.append(k)
-    for k in to_delete:
-        del graph[k]
-    # Remove all edges to removed nodes
-    for k, v in graph.items():
-        graph[k] = [edge for edge in v if edge in graph]
-    return graph
-
-
-def distances_from_node(graph, start_node):
-    distances = {start_node: 0}
-    queue = [start_node]
-    for node in queue:
-        for edge in graph[node]:
-            if edge not in distances:
-                distances[edge] = distances[node] + 1
-                queue.append(edge)
-    return distances
-
-
-def find_corners(graph):
-    corners = [k for k, v in graph.items() if len(v) == 2]
-    # pick first corner arbitrarily
-    a = corners[0]
-    dist_a = distances_from_node(graph, a)
-    # find adjacent corner
-    b = corners[1]
-    for c in corners[1:]:
-        if dist_a[c] < dist_a[b]:
-            b = c
-    dist_b = distances_from_node(graph, b)
-    side_len = dist_a[b]
-    return ((a, b), dist_a, dist_b, side_len)
+# def orient(p: Point, i):
+#     # i in 0..7: bit 2 mirrors x, the low two bits give the number of quarter turns
+#     x, y = p.x, p.y
+#     if i // 4 == 1:
+#         x = -x
+#     for _ in range(i % 4):
+#         x, y = -y, x
+#     return Point(x, y)
 
 
 def part_1():
-    graph = make_graph()
-    debug(distances_from_node(graph, 4))
-    (corners, dist_a, dist_b, side_len) = find_corners(graph)
-    # Find the point with the same distance from both corners
-    centre = 0
-    for node, dist in dist_a.items():
-        if dist == side_len and dist_b[node] == side_len:
-            centre = node
-    return centre
+    graph = Graph()
+    graph.find_corners()
+    graph.find_centre()
+    debug(graph)
+    return graph.centre
 
 
 def part_2():
