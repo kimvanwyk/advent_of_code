@@ -2,32 +2,9 @@ import common
 from common import debug
 import settings
 
-import numpy as np
-import networkx as nx
-from rich import print
-from scipy.optimize import least_squares
+from collections import defaultdict
 
-
-def anchored_positions(G, anchors, weight="length"):
-    nodes = list(G)
-    free = [n for n in nodes if n not in anchors]
-    idx = {n: i for i, n in enumerate(free)}
-    dist = dict(nx.all_pairs_dijkstra_path_length(G, weight=weight))
-    pairs = [(u, v, d) for u in nodes for v, d in dist[u].items() if u < v]
-
-    def coords(x, n):
-        return (
-            np.asarray(anchors[n]) if n in anchors else x[2 * idx[n] : 2 * idx[n] + 2]
-        )
-
-    def residuals(x):
-        return [np.linalg.norm(coords(x, u) - coords(x, v)) - d for u, v, d in pairs]
-
-    x0 = np.random.default_rng(0).normal(
-        scale=np.mean([d for *_, d in pairs]), size=2 * len(free)
-    )
-    x = least_squares(residuals, x0).x
-    return {n: tuple(coords(x, n)) for n in nodes}
+# Algorithmic guidance taken from https://jjrgn.substack.com/p/advent-of-code-2026-day-6-obscured
 
 
 def process():
@@ -37,32 +14,37 @@ def process():
 
 
 def make_graph():
-    G = nx.Graph()
+    graph = defaultdict(list)
     for left, rights in process():
-        # debug((left, rights))
-        G.add_edges_from([(left, r) for r in rights], length=1)
-    debug(G)
-    return G
+        graph[left].extend(rights)
+        for right in rights:
+            graph[right].append(left)
+    return graph
+
+
+def remove_boundary(graph: dict):
+    # Remove all nodes with fewer than 4 edges
+    # These must be on the boundary
+    to_delete = []
+    for k, v in graph.items():
+        if len(v) < 4:
+            to_delete.append(k)
+    for k in to_delete:
+        del graph[k]
+    # Remove all edges to removed nodes
+    for k, v in graph.items():
+        graph[k] = [edge for edge in v if edge in graph]
+    return graph
 
 
 def part_1():
-    G = make_graph()
-    debug(nx.center(G))
-    return nx.center(G)[0]
+    graph = make_graph()
+    debug(graph)
+    while len(graph) > 1:
+        graph = remove_boundary(graph)
+        debug(graph)
+    return list(graph.keys())[0]
 
 
 def part_2():
-    G = make_graph()
-    anchors = {1: (11, 20), 2: (10, 22), 3: (12, 20)}
-    # pos = nx.spring_layout(
-    #     G,
-    #     pos=anchors,
-    #     fixed=anchors.keys(),
-    #     seed=1,
-    #     weight="length",
-    #     scale=None,
-    #     dim=2,
-    #     method="energy",
-    # )
-    debug(anchored_positions(G, anchors))
-    # debug(pos)
+    return None
