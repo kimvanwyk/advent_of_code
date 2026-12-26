@@ -22,6 +22,7 @@ class Graph:
     dist_b: dict = None
     side_len: int = None
     centre: int = None
+    known_coords: dict = None
 
     def __attrs_post_init__(self):
         self.graph = defaultdict(list)
@@ -60,15 +61,33 @@ class Graph:
             if dist == self.side_len and self.dist_b[node] == self.side_len:
                 self.centre = node
 
+    def orient(self, p: Point, i):
+        # i in 0..7: bit 2 mirrors x, the low two bits give the number of quarter turns
+        x, y = p.x, p.y
+        if i // 4 == 1:
+            x = -x
+        for _ in range(i % 4):
+            x, y = -y, x
+        return Point(x, y)
 
-# def orient(p: Point, i):
-#     # i in 0..7: bit 2 mirrors x, the low two bits give the number of quarter turns
-#     x, y = p.x, p.y
-#     if i // 4 == 1:
-#         x = -x
-#     for _ in range(i % 4):
-#         x, y = -y, x
-#     return Point(x, y)
+    def coordinate(self, node):
+        d1 = self.dist_a[node]
+        x = (d1 - self.dist_b[node] + self.side_len) // 2
+        return Point(x, d1 - x)
+
+    def find_orientation(self, target_node: int):
+        coord1 = self.coordinate(1)
+        coord2 = self.coordinate(2) - coord1
+        coord3 = self.coordinate(3) - coord1
+        coord_target = self.coordinate(target_node) - coord1
+
+        for i in range(8):
+            if (
+                self.orient(coord2, i) == self.known_coords[2] - self.known_coords[1]
+                and self.orient(coord3, i)
+                == self.known_coords[3] - self.known_coords[1]
+            ):
+                return self.known_coords[1] + self.orient(coord_target, i)
 
 
 def part_1():
@@ -80,4 +99,14 @@ def part_1():
 
 
 def part_2():
-    return None
+    if settings.settings.test:
+        known_coords = {1: Point(11, 20), 2: Point(10, 22), 3: Point(12, 20)}
+        target = 7
+    else:
+        known_coords = {1: Point(47, 30), 2: Point(29, 59), 3: Point(56, 35)}
+        target = 2026
+    graph = Graph()
+    graph.find_corners()
+    graph.known_coords = known_coords
+    coord = graph.find_orientation(target)
+    return coord
