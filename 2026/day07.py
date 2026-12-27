@@ -5,6 +5,8 @@ import settings
 from attrs import define
 import re
 from rich import print
+from scipy.sparse.linalg import lsmr
+from sklearn.feature_extraction import DictVectorizer
 
 import copy
 from collections import defaultdict
@@ -14,135 +16,56 @@ def make_point(str_coords):
     return Point(*[int(c.strip()) for c in str_coords.split(",")])
 
 
+# Taking algorithmic assistance from https://jjrgn.substack.com/p/advent-of-code-day-7-lava-flows
+# build a matrix for numpy to reduce via https://numpy.org/doc/stable/reference/generated/numpy.linalg.solve.html
+
+
+@define(slots=False)
+class Row:
+    coefficients: dict = None
+    result: Point = None
+
+
 @define(slots=False)
 class Locations:
-    ats: dict = None
-    relatives: dict = None
-    betweens: dict = None
-    lefts: dict = None
-    rights: dict = None
+    rows: list = None
 
     def __attrs_post_init__(self):
-        self.ats = {}
-        self.relatives = defaultdict(list)
-        self.betweens = defaultdict(list)
-        self.lefts = defaultdict(list)
-        self.rights = defaultdict(list)
+        self.rows = []
 
     def set_ats(self, loc: str, coord: str):
-        self.ats[loc] = make_point(coord)
+        self.rows.append(Row({loc: 1}, make_point(coord)))
 
     def set_relatives(self, loc: str, diff: str, anchor: str):
-        p = make_point(diff)
-        self.relatives[loc].append((p, anchor))
-        pr = copy.copy(p)
-        pr.reverse()
-        self.relatives[anchor].append((pr, loc))
+        self.rows.append(Row({loc: 1, anchor: -1}, make_point(diff)))
 
     def set_betweens(self, loc: str, left: str, right: str):
-        self.betweens[loc].append((left, right))
-        self.lefts[left].append((loc, right))
-        self.rights[right].append((loc, left))
+        self.rows.append(Row({loc: 2, left: -1, right: -1}, Point(0, 0)))
 
-    def reduce(self):
-        # Loop over all non-ats setting to at if possible until all set
-        n = 0
-        nothing_loops = 0
-        while True:
-            n += 1
-            print(f"Reduce loop {n:03}")
-            print(f"Num of ats: {len(self.ats)}")
-            print(f"Num of relatives: {len(self.relatives)}")
-            print(f"Num of betweens: {len(self.betweens)}")
-            print(f"Num of lefts: {len(self.lefts)}")
-            print(f"Num of rights: {len(self.rights)}")
-            done_any = False
-            to_del = []
-            for location, vals in self.relatives.items():
-                if location in self.ats:
-                    to_del.append(location)
-                else:
-                    for diff, anchor in vals:
-                        debug(
-                            f"relatives: {location} {anchor} {diff} {anchor in self.ats}"
-                        )
-                        if anchor in self.ats:
-                            to_del.append(location)
-                            done_any = True
-                            self.ats[location] = self.ats[anchor] + diff
-            for loc in to_del:
-                del self.relatives[loc]
-            for attr in ("betweens", "lefts", "rights"):
-                to_del = []
-                d = getattr(self, attr)
-                for location, vals in d.items():
-                    if location in self.ats:
-                        to_del.append(location)
-                    else:
-                        for A, B in vals:
-                            debug(
-                                f"{attr}: {location} {A} {B} {A in self.ats} {B in self.ats}"
-                            )
-                            if A in self.ats and B in self.ats:
-                                a = self.ats[A]
-                                b = self.ats[B]
-                                to_del.append(location)
-                                done_any = True
-                                if attr == "betweens":
-                                    self.ats[location] = a.midway(b)
-                                elif attr in ("lefts", "rights"):
-                                    dx = (2 * a.x) - b.x
-                                    dy = (2 * a.y) - b.y
-                                    self.ats[location] = Point(dx, dy)
-                for loc in to_del:
-                    del d[loc]
-
-            if not done_any:
-                nothing_loops += 1
-            if nothing_loops > 3:
-                break
-        print(f"Reduce loops: {n:03}")
-        print(f"Num of ats: {len(self.ats)}")
-
-    def find_location(self, location: str, seen=[]):
-        debug(f"Finding {location} ({seen})")
-        if location in self.ats:
-            return self.ats[location]
-        seen.append(location)
-        if location in self.relatives:
-            for diff, anchor in self.relatives[location]:
-                debug(f"Before Relatives: {location}: {anchor} {diff} {anchor in seen}")
-                if anchor not in seen:
-                    # del self.relatives[location]
-                    self.ats[location] = self.find_location(anchor, seen) + diff
-                    debug(f"After Relatives: {location} {self.ats[location]}")
-                    return self.ats[location]
-        for attr in ("betweens", "lefts", "rights"):
-            d = getattr(self, attr)
-            if location in d:
-                for A, B in d[location]:
-                    debug(
-                        f"Before {attr.capitalize()}: {location}: {A} {B} {A in seen} {B in seen}"
-                    )
-                    # del d[location]
-                    if A not in seen:
-                        a = self.find_location(A, seen)
-                    else:
-                        a = self.ats[A]
-                    if B not in seen:
-                        b = self.find_location(B, seen)
-                    else:
-                        b = self.ats[B]
-                    if attr == "betweens":
-                        self.ats[location] = a.midway(b)
-                    elif attr in ("lefts", "rights"):
-                        dx = (2 * a.x) - b.x
-                        dy = (2 * a.y) - b.y
-                        self.ats[location] = Point(dx, dy)
-                    debug(f"After {attr.capitalize()}: {location} {self.ats[location]}")
-                    return self.ats[location]
-        debug(f"Returning {location} {self.ats[location]} ({seen})")
-        return self.ats[location]
+    def solve(self, location):
+        v = DictVectorizer(sparse=True, dtype=int)
+        m = v.fit_transform([r.coefficients for r in self.rows])
+        debug(v.feature_names_)
+        result = [(r.result.x, r.result.y) for r in self.rows]
+        debug(m.tocsc())
+        debug(result)
+        res = lsmr(
+            m,
+            [r.result.x for r in self.rows],
+            atol=1e-12,
+            btol=1e-12,
+            maxiter=5000,
+        )
+        x = int(round(res[0][v.feature_names_.index(location)]))
+        res = lsmr(
+            m,
+            [r.result.y for r in self.rows],
+            atol=1e-12,
+            btol=1e-12,
+            maxiter=5000,
+        )
+        y = int(round(res[0][v.feature_names_.index(location)]))
+        return (x, y)
 
 
 def process():
@@ -168,21 +91,10 @@ def process():
 def part_1():
     locations = process()
     debug(locations)
-    locations.reduce()
-    debug(locations)
-    loc = locations.ats["SHOVEL"]
-    return f"{loc.x},{loc.y}"
+    return locations.solve("SHOVEL")
 
 
 def part_2():
     locations = process()
     debug(locations)
-    locations.reduce()
-    debug(locations)
-    for k in ("X", "BJHC", "DHM", "PT", "PTTCSG"):
-        for attr in ("ats", "relatives", "betweens", "lefts", "rights"):
-            print(f"{k} in {attr}: {k in getattr(locations,attr)}")
-            if k in getattr(locations, attr):
-                print(getattr(locations, attr)[k])
-    # loc = locations.ats["X"]
-    # return f"{loc.x},{loc.y}"
+    return locations.solve("X")
