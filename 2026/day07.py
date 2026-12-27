@@ -19,11 +19,15 @@ class Locations:
     ats: dict = None
     relatives: dict = None
     betweens: dict = None
+    lefts: dict = None
+    rights: dict = None
 
     def __attrs_post_init__(self):
         self.ats = {}
         self.relatives = defaultdict(list)
         self.betweens = {}
+        self.lefts = {}
+        self.rights = {}
 
     def set_ats(self, loc: str, coord: str):
         self.ats[loc] = make_point(coord)
@@ -37,33 +41,34 @@ class Locations:
 
     def set_betweens(self, loc: str, left: str, right: str):
         self.betweens[loc] = (left, right)
+        self.lefts[left] = (loc, right)
+        self.rights[right] = (loc, left)
 
     def find_location(self, location: str, seen=[]):
         debug(f"Finding {location} ({seen})")
+        if location in self.ats:
+            return self.ats[location]
         seen.append(location)
-        no_loop = False
         if location in self.relatives:
             for diff, anchor in self.relatives[location]:
                 if anchor not in seen:
                     # del self.relatives[location]
-                    no_loop = True
                     debug(f"Before Relatives: {location}: {anchor} {diff}")
                     self.ats[location] = self.find_location(anchor, seen) + diff
                     debug(f"After Relatives: {location} {self.ats[location]}")
-        if (location in self.betweens) and not no_loop:
-            (left, right) = self.betweens[location]
-            del self.betweens[location]
-            if left not in seen:
-                l = self.find_location(left, seen)
-            else:
-                l = self.ats[left]
-            if right not in seen:
-                r = self.find_location(right, seen)
-            else:
-                r = self.ats[right]
-            debug(f"Before Betweens: {location}: {left} {right}")
-            self.ats[location] = l.midway(r)
-            debug(f"After Betweens: {location} {self.ats[location]}")
+                    return self.ats[location]
+        for attr in ("betweens", "lefts", "rights"):
+            d = getattr(self, attr)
+            if location in d:
+                (A, B) = d[location]
+                del d[location]
+                a = self.find_location(A, seen)
+                b = self.find_location(B, seen)
+                debug(f"Before {attr.capitalize()}: {location}: {a} {b}")
+                if attr == "betweens":
+                    self.ats[location] = a.midway(b)
+                debug(f"After {attr.capitalize()}: {location} {self.ats[location]}")
+                return self.ats[location]
         debug(f"Returning {location} {self.ats[location]} ({seen})")
         return self.ats[location]
 
@@ -97,9 +102,6 @@ def part_1():
 
 def part_2():
     locations = process()
-    rev_count = 0
-    for diff, anchor in locations.relatives.values():
-        if anchor in locations.ats:
-            rev_count += 1
-    print(rev_count)
-    # return f"{loc.x},{loc.y}"
+    debug(locations)
+    loc = locations.find_location("X")
+    return f"{loc.x},{loc.y}"
