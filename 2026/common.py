@@ -42,6 +42,11 @@ class Point:
     def __hash__(self):
         return hash((self.x, self.y))
 
+    def midway(self, other):
+        dx = self.x + ((other.x - self.x) // 2)
+        dy = self.y + ((other.y - self.y) // 2)
+        return Point(dx, dy)
+
     def in_bounds(self, min_point, max_point):
         return (min_point.x <= self.x <= max_point.x) and (
             min_point.y <= self.y <= max_point.y

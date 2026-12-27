@@ -38,6 +38,25 @@ class Locations:
         if "SHOVEL" in loc:
             self.shovel_tofind = [left, right]
 
+    def find_location(self, location: str):
+        debug(f"Finding {location}")
+        if location in self.relatives:
+            (diff, anchor) = self.relatives[location]
+            del self.relatives[location]
+            debug(f"Before Relatives: {location}: {anchor} {diff}")
+            self.ats[location] = self.find_location(anchor) + diff
+            debug(f"After Relatives: {location} {self.ats[location]}")
+        elif location in self.betweens:
+            (left, right) = self.betweens[location]
+            del self.betweens[location]
+            l = self.find_location(left)
+            r = self.find_location(right)
+            debug(f"Before Betweens: {location}: {left} {right}")
+            self.ats[location] = l.midway(r)
+            debug(f"After Betweens: {location} {self.ats[location]}")
+        debug(f"Returning {location} {self.ats[location]}")
+        return self.ats[location]
+
 
 def process():
     locations = Locations()
@@ -62,7 +81,8 @@ def process():
 def part_1():
     locations = process()
     debug(locations)
-    return None
+    loc = locations.find_location("SHOVEL")
+    return f"{loc.x},{loc.y}"
 
 
 def part_2():
