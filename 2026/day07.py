@@ -86,4 +86,10 @@ def part_1():
 
 
 def part_2():
-    return process()
+    locations = process()
+    rev_count = 0
+    for diff, anchor in locations.relatives.values():
+        if anchor in locations.ats:
+            rev_count += 1
+    print(rev_count)
+    # return f"{loc.x},{loc.y}"
