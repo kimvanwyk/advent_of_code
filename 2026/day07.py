@@ -44,9 +44,65 @@ class Locations:
         self.lefts[left].append((loc, right))
         self.rights[right].append((loc, left))
 
-    def set_ats(self):
+    def reduce(self):
         # Loop over all non-ats setting to at if possible until all set
-        for 
+        n = 0
+        nothing_loops = 0
+        while True:
+            n += 1
+            print(f"Reduce loop {n:03}")
+            print(f"Num of ats: {len(self.ats)}")
+            print(f"Num of relatives: {len(self.relatives)}")
+            print(f"Num of betweens: {len(self.betweens)}")
+            print(f"Num of lefts: {len(self.lefts)}")
+            print(f"Num of rights: {len(self.rights)}")
+            done_any = False
+            to_del = []
+            for location, vals in self.relatives.items():
+                if location in self.ats:
+                    to_del.append(location)
+                else:
+                    for diff, anchor in vals:
+                        debug(
+                            f"relatives: {location} {anchor} {diff} {anchor in self.ats}"
+                        )
+                        if anchor in self.ats:
+                            to_del.append(location)
+                            done_any = True
+                            self.ats[location] = self.ats[anchor] + diff
+            for loc in to_del:
+                del self.relatives[loc]
+            for attr in ("betweens", "lefts", "rights"):
+                to_del = []
+                d = getattr(self, attr)
+                for location, vals in d.items():
+                    if location in self.ats:
+                        to_del.append(location)
+                    else:
+                        for A, B in vals:
+                            debug(
+                                f"{attr}: {location} {A} {B} {A in self.ats} {B in self.ats}"
+                            )
+                            if A in self.ats and B in self.ats:
+                                a = self.ats[A]
+                                b = self.ats[B]
+                                to_del.append(location)
+                                done_any = True
+                                if attr == "betweens":
+                                    self.ats[location] = a.midway(b)
+                                elif attr in ("lefts", "rights"):
+                                    dx = (2 * a.x) - b.x
+                                    dy = (2 * a.y) - b.y
+                                    self.ats[location] = Point(dx, dy)
+                for loc in to_del:
+                    del d[loc]
+
+            if not done_any:
+                nothing_loops += 1
+            if nothing_loops > 3:
+                break
+        print(f"Reduce loops: {n:03}")
+        print(f"Num of ats: {len(self.ats)}")
 
     def find_location(self, location: str, seen=[]):
         debug(f"Finding {location} ({seen})")
@@ -112,12 +168,21 @@ def process():
 def part_1():
     locations = process()
     debug(locations)
-    loc = locations.find_location("SHOVEL")
+    locations.reduce()
+    debug(locations)
+    loc = locations.ats["SHOVEL"]
     return f"{loc.x},{loc.y}"
 
 
 def part_2():
     locations = process()
     debug(locations)
-    loc = locations.find_location("X")
-    return f"{loc.x},{loc.y}"
+    locations.reduce()
+    debug(locations)
+    for k in ("X", "BJHC", "DHM", "PT", "PTTCSG"):
+        for attr in ("ats", "relatives", "betweens", "lefts", "rights"):
+            print(f"{k} in {attr}: {k in getattr(locations,attr)}")
+            if k in getattr(locations, attr):
+                print(getattr(locations, attr)[k])
+    # loc = locations.ats["X"]
+    # return f"{loc.x},{loc.y}"
