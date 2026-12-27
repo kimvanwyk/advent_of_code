@@ -42,6 +42,10 @@ class Point:
     def __hash__(self):
         return hash((self.x, self.y))
 
+    def reverse(self):
+        self.x *= -1
+        self.y *= -1
+
     def midway(self, other):
         dx = self.x + ((other.x - self.x) // 2)
         dy = self.y + ((other.y - self.y) // 2)
