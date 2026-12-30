@@ -1,0 +1,68 @@
+From https://elixirforum.com/t/advent-of-code-2026-day-8/77685
+
+defmodule RAoc.Solutions.Y26.Day08 do
+  alias AoC.Input
+
+  def parse(input, _part) do
+    [
+      "Seed: " <> seed,
+      "Password start: " <> password_start,
+      "Password length: " <> password_length
+    ] =
+      input
+      |> Input.read!()
+      |> String.split("\n", trim: true)
+
+    [seed, String.to_integer(password_start), String.to_integer(password_length)]
+  end
+
+  defp source_position(seed_length, position) when position <= seed_length, do: position
+
+  defp source_position(seed_length, position) do
+    # Length of iteration is seed_length + (n * (n + 1)) / 2
+    # Solving for n as a quadratic is n^2 + n - 2(position - seed_length) = 0 
+    # Quadratic formula gives:
+    exact_iterations = (-1 + :math.sqrt(1 + 8 * (position - seed_length))) / 2
+    whole_iterations = trunc(exact_iterations)
+
+    previous_iteration =
+      if exact_iterations == whole_iterations do
+        whole_iterations - 1
+      else
+        whole_iterations
+      end
+
+    this_iteration = previous_iteration + 1
+
+    length_after_previous_iteration =
+      seed_length + div(previous_iteration * (previous_iteration + 1), 2)
+
+    position_in_iteration = position - length_after_previous_iteration
+
+    this_iteration + (this_iteration - position_in_iteration)
+  end
+
+  defp seed_position(seed_length, position) do
+    Enum.reduce_while(Stream.iterate(0, &(&1 + 1)), position, fn _, position ->
+      position = source_position(seed_length, position)
+      if position <= seed_length, do: {:halt, position}, else: {:cont, position}
+    end)
+  end
+
+  def part_one([seed, password_start, password_length]) do
+    seed_length = String.length(seed)
+
+    for position <- password_start..(password_start + password_length - 1)//1 do
+      seed_position(seed_length, position) |> then(&String.slice(seed, &1 - 1, 1))
+    end
+    |> Enum.join()
+  end
+
+  def part_two([seed, password_start, password_length]) do
+    password_start = password_start + 100_000_000_000_000
+    part_one([seed, password_start, password_length])
+  end
+end
+
+1
+Post #3
