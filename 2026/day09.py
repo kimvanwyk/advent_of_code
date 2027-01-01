@@ -35,6 +35,9 @@ NEIGHBOUR_TYPES = {
 }
 
 
+BASE_TIMES = {"|": 2, "-": 3, "F": 5, "7": 7, "L": 11, "J": 13}
+
+
 def process():
     grid = {}
     base_point = Point(0, 0)
@@ -60,8 +63,6 @@ def process():
 
 
 def parse_grid(grid: dict):
-    if not settings.settings.debug:
-        return
     updates = {}
     for pt, value in grid.items():
         if value != "x":
@@ -89,7 +90,7 @@ def parse_grid(grid: dict):
 
         neighbours.sort()
         neighbours = set(neighbours)
-        debug(neighbours)
+        # debug(neighbours)
         for nk in NEIGHBOUR_TYPES:
             if neighbours >= nk:
                 updates[pt] = NEIGHBOUR_TYPES[nk]
@@ -98,6 +99,8 @@ def parse_grid(grid: dict):
 
 
 def draw_grid(grid: dict):
+    if not settings.settings.debug:
+        return
     rows = [[]]
     current_y = None
     for pt, v in grid.items():
@@ -111,7 +114,16 @@ def draw_grid(grid: dict):
         print("".join(row))
 
 
+def calc_position(grid: dict):
+    total = 0
+    for pt, v in grid.items():
+        if v not in ("x", "#"):
+            total += BASE_TIMES[v] * (1 + pt.y + (1000 * pt.x))
+    return total
+
+
 def part_1():
+    totals = []
     for grid in process():
         # debug(Point(0, 0).grid_bounds())
         # draw_grid(grid)
@@ -119,13 +131,16 @@ def part_1():
             g = copy.copy(grid)
             parse_grid(grid)
             if grid == g:
-                debug(n)
+                debug(f"Broke on {n}")
                 break
             # debug("")
             # draw_grid(grid)
         debug("")
         draw_grid(grid)
+        totals.append(calc_position(grid))
+        debug(totals[-1])
         # break
+    return totals[-1]
 
 
 def part_2():
