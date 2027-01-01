@@ -122,21 +122,21 @@ def calc_position(grid: dict):
     return total
 
 
+def get_base(grid):
+    for n in range(100):
+        g = copy.copy(grid)
+        parse_grid(grid)
+        if grid == g:
+            debug(f"Broke on {n}")
+            break
+    debug("")
+    draw_grid(grid)
+
+
 def part_1():
     totals = []
     for grid in process():
-        # debug(Point(0, 0).grid_bounds())
-        # draw_grid(grid)
-        for n in range(100):
-            g = copy.copy(grid)
-            parse_grid(grid)
-            if grid == g:
-                debug(f"Broke on {n}")
-                break
-            # debug("")
-            # draw_grid(grid)
-        debug("")
-        draw_grid(grid)
+        get_base(grid)
         totals.append(calc_position(grid))
         debug(totals[-1])
         # break
